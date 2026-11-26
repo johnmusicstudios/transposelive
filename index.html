@@ -233,4 +233,27 @@ function renderPreview(){
  });
 }
 function makeSegment(chord,lyric){const s=document.createElement('span');s.className='seg';const c=document.createElement('span');c.className='chord';c.textContent=chord;const l=document.createElement('span');l.className='lyric';l.textContent=lyric||' ';s.append(c,l);return s}
-$('upBtn').onclick=()=>{shift=(shift+1)%12;ren
+$('upBtn').onclick=()=>{shift=(shift+1)%12;renderPreview()};$('downBtn').onclick=()=>{shift=(shift+11)%12;renderPreview()};$('resetBtn').onclick=()=>{shift=0;renderPreview()};
+$('targetKey').onchange=e=>{const target=noteNames().indexOf(e.target.value),base=SHARP.indexOf($('songKey').value);shift=(target-base+12)%12;renderPreview()};
+$('searchSongs').oninput=renderSongs;
+let deferredInstallPrompt=null;
+const installButton=$('installBtn');
+window.addEventListener('beforeinstallprompt',event=>{
+ event.preventDefault();deferredInstallPrompt=event;installButton.classList.remove('hidden');
+});
+installButton.onclick=async()=>{
+ if(!deferredInstallPrompt)return;
+ deferredInstallPrompt.prompt();
+ await deferredInstallPrompt.userChoice;
+ deferredInstallPrompt=null;installButton.classList.add('hidden');
+};
+window.addEventListener('appinstalled',()=>{
+ deferredInstallPrompt=null;installButton.classList.add('hidden');showToast('Worship Songbook installed');
+});
+if('serviceWorker' in navigator){
+ window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+loadSongs();updateDock();
+</script>
+</body>
+</html>
