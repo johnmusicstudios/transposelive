@@ -60,7 +60,7 @@ dialog{border:0;border-radius:18px;padding:18px;max-width:min(92vw,390px);width:
 <div class="app">
 <header class="topbar">
   <div class="brand"><div class="brand-icon">♫</div><span>Worship Songbook</span></div>
-  <div class="top-actions"><button id="installBtn" class="hidden" type="button">Install</button><button id="newBtn">＋ New</button><button id="saveBtn">Save</button></div>
+  <div class="top-actions"><button id="installBtn" type="button">Install</button><button id="newBtn">＋ New</button><button id="saveBtn">Save</button></div>
 </header>
 <main>
   <section id="songsView">
@@ -242,16 +242,19 @@ window.addEventListener('beforeinstallprompt',event=>{
  event.preventDefault();deferredInstallPrompt=event;installButton.classList.remove('hidden');
 });
 installButton.onclick=async()=>{
- if(!deferredInstallPrompt)return;
+ if(!deferredInstallPrompt){
+  alert('If Chrome has not shown an install prompt, open the browser menu (⋮) and choose “Install app” or “Add to Home screen”. If that option is missing, this page may not be eligible: it must be opened directly from a secure HTTPS address (or localhost), and its manifest and service worker must load successfully.');
+  return;
+ }
  deferredInstallPrompt.prompt();
  await deferredInstallPrompt.userChoice;
- deferredInstallPrompt=null;installButton.classList.add('hidden');
+ deferredInstallPrompt=null;
 };
 window.addEventListener('appinstalled',()=>{
  deferredInstallPrompt=null;installButton.classList.add('hidden');showToast('Worship Songbook installed');
 });
 if('serviceWorker' in navigator){
- window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+ window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>showToast('Offline support could not start. Open the page directly over HTTPS to install.')));
 }
 loadSongs();updateDock();
 </script>
