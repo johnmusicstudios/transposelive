@@ -254,7 +254,7 @@ window.addEventListener('appinstalled',()=>{
  deferredInstallPrompt=null;installButton.classList.add('hidden');showToast('Worship Songbook installed');
 });
 if('serviceWorker' in navigator){
- window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>showToast('Offline support could not start. Open the page directly over HTTPS to install.')));
+ window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(error=>showToast('Service worker failed: '+(error.message||'check that sw.js is available at this GitHub Pages URL'))));
 }
 loadSongs();updateDock();
 </script>
