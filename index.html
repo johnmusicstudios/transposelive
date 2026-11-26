@@ -1,607 +1,236 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
-    <title>JMS Chord Chart Editor</title>
-    <style>
-        :root {
-            --primary-color: #2c698d;
-            --secondary-color: #333;
-            --light-gray: #ccc;
-            --bg-color: #f8f8f8;
-            --toolbar-bg: #eef2f5;
-            --high-octave-color: hotpink;
-            --low-octave-color: orange;
-        }
-        html, body {
-            height: 100%; margin: 0; overflow: hidden;
-        }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background-color: var(--bg-color); color: var(--secondary-color);
-            display: flex; flex-direction: column;
-        }
-        .main-content {
-            flex-grow: 1; padding: 10px; padding-bottom: 0;
-            display: flex; flex-direction: column; min-height: 0;
-        }
-        h1 {
-            font-family: 'Georgia', serif; font-size: 1.5em; text-align: center;
-            margin: 0 0 10px 0; flex-shrink: 0; color: var(--primary-color);
-            transition: all 0.2s ease-in-out;
-        }
-        #inputTextArea {
-            flex-grow: 1; width: 100%; 
-            font-family: 'Courier New', Courier, monospace; 
-            font-size: 1.1em; border: 1px solid var(--light-gray); padding: 12px;
-            border-radius: 6px; outline: none; box-sizing: border-box; background: #fff;
-            line-height: 1.8;
-            white-space: pre;
-            overflow-wrap: break-word;
-            overflow-y: auto; resize: none;
-        }
-        
-        .toolbar {
-            flex-shrink: 0; background: var(--toolbar-bg); border-top: 1px solid var(--light-gray);
-            box-shadow: 0 -2px 5px rgba(0,0,0,0.05);
-        }
-        .contextual-controls { padding: 8px; }
-        .context-panel { display: none; flex-direction: column; gap: 8px; }
-        .context-panel.active { display: flex; }
-
-        .button-scroll-wrapper { overflow-x: auto; -ms-overflow-style: none; scrollbar-width: none; }
-        .button-scroll-wrapper::-webkit-scrollbar { display: none; }
-        .button-row { display: flex; flex-wrap: nowrap; gap: 5px; padding-bottom: 5px; }
-        .note-btn, .chord-btn {
-            flex-shrink: 0; min-width: 50px; background: #fff; color: var(--secondary-color);
-            border: 1px solid var(--light-gray); border-radius: 5px; padding: 8px 5px;
-            font-family: monospace; font-size: 1em; font-weight: bold; cursor: pointer; text-align: center;
-        }
-        
-        .main-nav {
-            display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px;
-            background-color: var(--light-gray); border-top: 1px solid var(--light-gray);
-        }
-        .nav-btn {
-            background-color: #fdfdfd; border: none; border-radius: 0; padding: 10px 5px;
-            font-size: 0.9em; font-weight: bold; color: var(--secondary-color);
-            display: flex; align-items: center; justify-content: center; gap: 5px;
-        }
-        .nav-btn.active { background-color: var(--primary-color); color: white; }
-
-        .tool-row {
-            display: flex;
-            gap: 5px;
-            align-items: stretch;
-        }
-        .tool-row > * {
-            flex: 1; 
-            min-width: 0;
-        }
-
-        .radio-button {
-            text-align: center; padding: 8px; font-size: 1.1em; font-weight: bold;
-            border: 1px solid var(--light-gray); background: #fff; color: var(--secondary-color);
-            border-radius: 5px; cursor: pointer; user-select: none;
-            display: flex; align-items: center; justify-content: center;
-        }
-        .radio-button.selected { background: var(--primary-color); color: white; border-color: var(--primary-color); }
-        input[type="radio"] { display: none; }
-
-        .music-unit {
-            display: inline-block;
-            white-space: nowrap; 
-            margin: 0;
-        }
-        
-        .bar-line {
-            display: inline-block;
-            font-weight: bold;
-        }
-        
-        .section-tag {
-            font-weight: bold;
-        }
-
-        .blue-notes { color: var(--primary-color); font-weight: bold; }
-        .red-chords { color: #dc3545; font-weight: bold; }
-        
-        .high-octave { color: var(--high-octave-color); }
-        .low-octave  { color: var(--low-octave-color); }
-
-        .sharp, .flat { font-size: 0.75em; vertical-align: super; }
-
-        button, input[type="text"] {
-            background: var(--primary-color); color: white; padding: 8px; font-size: 1.1em;
-            border: 1px solid var(--light-gray); border-radius: 4px; box-sizing: border-box;
-            display: flex; align-items: center; justify-content: center;
-        }
-        input[type="text"] {
-            background: #fff; color: var(--secondary-color); text-align: center; font-weight: bold;
-        }
-        .tool-row button, .tool-row .radio-button, .tool-row input {
-            padding: 10px 5px;
-            height: 100%;
-        }
-        .icon { width: 1.1em; height: 1.1em; fill: currentColor; }
-        body.keyboard-visible h1 { height: 0; margin: 0; opacity: 0; overflow: hidden; pointer-events: none; }
-
-        @media (max-width: 600px) {
-            #inputTextArea {
-                font-size: 0.95em;
-            }
-        }
-        
-        @media print {
-            @page {
-                size: A4;
-                margin: 2.5cm 2cm 2.5cm 2cm;
-
-                @top-center {
-                    content: "Transpose Live - JMS";
-                    font-size: 12px;
-                    color: #666;
-                    border-bottom: 1px solid #ccc;
-                    width: 100%;
-                    padding-bottom: 8px;
-                }
-                @bottom-left {
-                    content: "https://johnmusicstudios.github.io/transposelive/";
-                    font-size: 12px;
-                    color: #666;
-                    border-top: 1px solid #ccc;
-                    width: 100%;
-                    padding-top: 8px;
-                }
-                @bottom-right {
-                    content: "Page " counter(page);
-                    font-size: 12px;
-                    color: #666;
-                    border-top: 1px solid #ccc;
-                    padding-top: 8px;
-                }
-            }
-            * {
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-            }
-            body {
-                height: auto;
-                overflow: visible;
-                background: none;
-            }
-            .toolbar, h1 {
-                display: none !important;
-            }
-            .main-content {
-                display: block;
-                padding: 0;
-                height: auto;
-                overflow: visible;
-            }
-            #inputTextArea {
-                height: auto !important;
-                overflow: visible !important;
-                border: none;
-                padding: 0;
-                white-space: pre-wrap;
-                word-wrap: break-word;
-            }
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#18233f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon.svg">
+<title>Worship Songbook</title>
+<style>
+:root{--bg:#eef1f7;--surface:#fff;--ink:#202941;--muted:#758098;--line:#dfe4ee;--nav:#18233f;--accent:#596fca;--accent-soft:#e9edff;--chord:#b3261e;--green:#17764b;--shadow:0 8px 26px #18233f12}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+button,input,select,textarea{font:inherit}button{cursor:pointer;touch-action:manipulation}
+.app{min-height:100dvh;max-width:1100px;margin:auto;background:var(--bg);display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:20;background:var(--nav);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 3px 12px #101a3330}
+.brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:18px}.brand-icon{width:36px;height:36px;border-radius:11px;background:#ffffff1b;display:grid;place-items:center;font-size:20px}
+.top-actions{display:flex;gap:8px}.topbar button{border:1px solid #ffffff45;background:#ffffff14;color:white;border-radius:10px;padding:8px 11px}
+main{padding:14px 14px 92px;flex:1}.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:var(--shadow);margin-bottom:12px}
+.section-title{font-weight:750;font-size:15px;margin:0 0 10px}.subtle{color:var(--muted);font-size:12px}
+label{display:block;color:var(--muted);font-size:11px;font-weight:750;letter-spacing:.07em;margin:12px 0 6px}
+input[type=text],textarea,select{width:100%;border:1px solid var(--line);border-radius:11px;padding:11px;background:#fff;color:var(--ink);outline-color:var(--accent)}
+textarea{min-height:230px;resize:vertical;font:15px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace}
+button.primary{background:var(--accent);border:1px solid var(--accent);color:#fff;border-radius:11px;padding:10px 14px;font-weight:650}
+button.soft{background:var(--accent-soft);border:1px solid #dce2ff;color:#344a9d;border-radius:11px;padding:9px 12px}
+button.ghost{background:#fff;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:9px 12px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.chord-dock{position:sticky;top:60px;z-index:15;background:#f8f9fd;border:1px solid var(--line);border-radius:15px;padding:11px;margin-bottom:12px;box-shadow:0 5px 18px #18233f0d}
+.dock-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.note-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.note-btn{min-height:42px;border:1px solid #d9dfeb;background:#fff;border-radius:10px;font-weight:750;color:#293451;padding:6px 2px}
+.note-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.note-btn.bass-active{background:#e5f4eb;border-color:#62a981;color:#145c39}
+.dock-tools{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:9px}
+.dock-tools button{font-size:13px}
+#modeHint{font-size:12px;color:var(--muted);margin-left:auto}
+.chord-preview{font-weight:800;color:var(--chord);font-size:18px;min-width:45px;text-align:right}
+.editor-card{margin-top:0}
+.bottomnav{position:fixed;z-index:30;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,1100px);background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding:7px 12px calc(7px + env(safe-area-inset-bottom));box-shadow:0 -5px 20px #18233f0d}
+.navbtn{border:0;background:transparent;color:#7a8499;padding:6px 4px;border-radius:10px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.navbtn .ico{font-size:20px}.navbtn.active{color:var(--accent);background:var(--accent-soft);font-weight:750}
+.hidden{display:none!important}
+.songlist{display:grid;gap:8px}.songitem{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:11px;background:#fff}
+.songkey{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:var(--accent-soft);color:#354a9c;font-weight:800;flex:none}
+.songmeta{flex:1;min-width:0}.songmeta strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.songmeta small{color:var(--muted)}
+.songitem button{border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px}
+.preview-sheet{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px;overflow:auto;min-height:260px}
+.songline{display:flex;align-items:flex-end;white-space:pre;min-height:48px;margin-bottom:7px;font:17px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}
+.seg{display:flex;flex-direction:column;align-items:flex-start}.chord{height:22px;color:var(--chord);font:750 14px/1.2 system-ui,sans-serif;white-space:pre}.lyric{white-space:pre}
+.transposebar{display:grid;grid-template-columns:1fr auto auto auto;gap:7px;align-items:center}.transposebar button{padding:8px 10px}
+.toast{position:fixed;z-index:50;bottom:84px;left:50%;transform:translateX(-50%);background:#202941;color:#fff;padding:10px 15px;border-radius:999px;box-shadow:var(--shadow);font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}.toast.show{opacity:1}
+dialog{border:0;border-radius:18px;padding:18px;max-width:min(92vw,390px);width:100%;box-shadow:0 20px 80px #0004}dialog::backdrop{background:#10182c88}.dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+@media(min-width:760px){main{padding:22px 24px 100px}.editor-layout{display:grid;grid-template-columns:1fr 1.2fr;gap:14px;align-items:start}.chord-dock{top:66px}.note-grid{grid-template-columns:repeat(6,minmax(0,1fr))}textarea{min-height:420px}}
+</style>
 </head>
 <body>
-    
-    <div class="main-content">
-        <h1>Transpose Live - JMS</h1>
-        <div id="inputTextArea" contenteditable="true" spellcheck="false" autocorrect="off" autocapitalize="off"></div>
+<div class="app">
+<header class="topbar">
+  <div class="brand"><div class="brand-icon">♫</div><span>Worship Songbook</span></div>
+  <div class="top-actions"><button id="installBtn" class="hidden" type="button">Install</button><button id="newBtn">＋ New</button><button id="saveBtn">Save</button></div>
+</header>
+<main>
+  <section id="songsView">
+    <div class="panel">
+      <div class="dock-head"><div><div class="section-title" style="margin:0">My songbook</div><div class="subtle">Your songs are saved locally on this device.</div></div><button class="primary" id="createBtn">＋ Create song</button></div>
+      <input id="searchSongs" type="text" placeholder="Search songs…" style="margin:10px 0">
+      <div id="songList" class="songlist"></div>
+      <p id="emptyState" class="subtle">No songs saved yet. Create your first song.</p>
+    </div>
+  </section>
+
+  <section id="editorView" class="hidden">
+    <div class="chord-dock">
+      <div class="dock-head">
+        <div><div class="section-title" style="margin:0">Chord buttons</div><div class="subtle" id="dockSubtitle">Tap a root note to insert a major chord</div></div>
+        <div class="chord-preview" id="chordPreview">C</div>
+      </div>
+      <div class="note-grid" id="noteGrid"></div>
+      <div class="dock-tools">
+        <button class="soft" id="slashBtn">／ Slash chord</button>
+        <button class="ghost" id="cancelSlash" style="display:none">Cancel</button>
+        <span id="modeHint">Long-press a note for extensions</span>
+      </div>
     </div>
 
-    <div class="toolbar">
-        <div class="contextual-controls">
-            <div id="notesPanel" class="context-panel">
-                <div class="tool-row" id="octave-selector-notes">
-                    <div class="radio-button" data-octave="-1">Low</div>
-                    <div class="radio-button selected" data-octave="0">Mid</div>
-                    <div class="radio-button" data-octave="1">High</div>
-                </div>
-                <div class="button-scroll-wrapper"><div class="button-row" id="note-buttons-container"></div></div>
-            </div>
-            <div id="chordsPanel" class="context-panel">
-                <div class="button-scroll-wrapper"><div class="button-row" id="chord-buttons-container"></div></div>
-                <div class="button-scroll-wrapper"><div class="button-row" id="note-buttons-container-chords"></div></div>
-            </div>
-            <div id="toolsPanel" class="context-panel">
-                <div class="tool-row">
-                    <button id="transposeMinus" title="Transpose Down">-</button>
-                    <input type="text" id="semitoneValue" value="0" readonly />
-                    <button id="transposePlus" title="Transpose Up">+</button>
-                    <div class="radio-button selected" data-value="sharp" title="Sharps">#</div>
-                    <div class="radio-button" data-value="flat" title="Flats">♭</div>
-                </div>
-                <div class="tool-row">
-                    <button id="saveBtn" title="Save"><svg class="icon" viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></button>
-                    <button id="openBtn" title="Open"><svg class="icon" viewBox="0 0 24 24"><path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V6h5.17l2 2H20v10z"/></svg></button>
-                    <button id="printBtn" title="Print to PDF"><svg class="icon" viewBox="0 0 24 24"><path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z"/></svg></button>
-                    <input type="file" id="fileInput" accept=".jms" style="display: none;" />
-                </div>
-            </div>
+    <div class="editor-layout">
+      <div class="panel editor-card">
+        <div class="section-title">Song details</div>
+        <label for="songTitle">SONG TITLE</label><input id="songTitle" type="text" placeholder="Enter song title">
+        <label for="songKey">ORIGINAL KEY</label><select id="songKey"></select>
+        <label for="lyrics">LYRICS</label>
+        <textarea id="lyrics" spellcheck="false" placeholder="Paste or type lyrics here…&#10;&#10;Tap where the chord should be inserted, then tap a chord button above."></textarea>
+        <div class="subtle" style="margin-top:7px">Tip: tap in the lyrics to place the cursor. Chords are inserted from the buttons above.</div>
+      </div>
+      <div class="panel">
+        <div class="section-title">Display preferences</div>
+        <label>ACCIDENTAL DISPLAY</label>
+        <div class="row" style="display:flex;gap:8px">
+          <button class="soft" id="sharpBtn" style="flex:1">♯ Sharps</button>
+          <button class="ghost" id="flatBtn" style="flex:1">♭ Flats</button>
         </div>
-        <div class="main-nav">
-            <button class="nav-btn" data-panel="notesPanel">🎵 Notes</button>
-            <button class="nav-btn" data-panel="chordsPanel">🎸 Chords</button>
-            <button class="nav-btn" data-panel="toolsPanel">⚙️ Tools</button>
+        <div class="subtle" style="margin-top:7px">Controls how transposed chord names are displayed. The underlying chord pitch stays the same.</div>
+        <div class="hint subtle" style="background:#f6f7fb;border-radius:10px;padding:10px;margin-top:12px">
+          Chord entry: tap a note for a major chord. Long-press (or right-click) for chord extensions. Use Slash chord to choose a bass note from the same note buttons.
         </div>
+        <button class="primary" id="previewBtn" style="width:100%;margin-top:14px">View song sheet →</button>
+      </div>
     </div>
+  </section>
 
-    <script>
-        // --- Element References ---
-        const body = document.body;
-        const inputTextArea = document.getElementById('inputTextArea');
-        const semitoneValue = document.getElementById('semitoneValue');
-        const noteButtonsContainer = document.getElementById('note-buttons-container');
-        const noteButtonsContainerChords = document.getElementById('note-buttons-container-chords');
-        const chordButtonsContainer = document.getElementById('chord-buttons-container');
-        const saveBtn = document.getElementById('saveBtn');
-        const openBtn = document.getElementById('openBtn');
-        const printBtn = document.getElementById('printBtn');
-        const fileInput = document.getElementById('fileInput');
-        const mainNav = document.querySelector('.main-nav');
-        const contextPanels = document.querySelectorAll('.context-panel');
-        const toolsPanel = document.getElementById('toolsPanel');
-        const notesPanel = document.getElementById('notesPanel');
-        const chordsPanel = document.getElementById('chordsPanel'); 
-        const contextualControls = document.querySelector('.contextual-controls'); 
+  <section id="previewView" class="hidden">
+    <div class="panel">
+      <div class="dock-head"><div><div id="previewTitle" class="section-title" style="font-size:19px;margin:0">Song title</div><div id="keyInfo" class="subtle"></div></div><button class="ghost" id="editBtn">✎ Edit</button></div>
+      <div class="transposebar" style="margin:14px 0">
+        <button class="ghost" id="downBtn">− ½</button><button class="ghost" id="resetBtn">Reset</button><button class="ghost" id="upBtn">＋ ½</button><select id="targetKey" aria-label="Target key"></select>
+      </div>
+      <div id="semitoneLabel" class="subtle" style="margin-bottom:10px">0 semitones</div>
+      <div id="renderedSong" class="preview-sheet"></div>
+    </div>
+  </section>
+</main>
+<nav class="bottomnav">
+  <button class="navbtn active" data-view="songsView"><span class="ico">▤</span>Songbook</button>
+  <button class="navbtn" data-view="editorView"><span class="ico">✎</span>Editor</button>
+  <button class="navbtn" data-view="previewView"><span class="ico">♫</span>Song view</button>
+</nav>
+<div id="toast" class="toast"></div>
 
-        // --- State Variables ---
-        let semitones = 0;
-        let accidentalPreference = 'sharp';
-        let insertionMode = 'notes';
-        let currentOctave = 0; 
-        let initialWindowHeight = window.innerHeight;
-        
-        // --- Data ---
-        const sharpNotes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-        const flatNotes  = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
-        const chordExtensions = ['m', 'maj7', 'm7', '7', 'dim', 'aug', 'sus4', 'sus2', '6', '9'];
-
-        // --- Core Logic & UI ---
-        function noteIndex(note) { return sharpNotes.indexOf(note) !== -1 ? sharpNotes.indexOf(note) : flatNotes.indexOf(note); }
-        function transposeNote(note, shift) {
-            const notes = accidentalPreference === 'sharp' ? sharpNotes : flatNotes;
-            const idx = noteIndex(note);
-            if (idx === -1) return note;
-            return notes[(idx + shift + 12) % 12];
-        }
-        function updateTransposition() {
-            semitoneValue.value = semitones;
-            inputTextArea.querySelectorAll('.music-unit').forEach(unit => {
-                const originalNote = unit.dataset.originalNote;
-                const originalExtension = unit.dataset.originalExtension || '';
-                if (originalNote) {
-                    const transposedNote = transposeNote(originalNote, semitones);
-                    unit.innerHTML = formatNoteForDisplay(transposedNote) + originalExtension;
-                }
-            });
-        }
-
-        function formatNoteForDisplay(note) {
-            if (note.length > 1) {
-                const accidental = note.slice(1);
-                const accidentalClass = accidental === '#' ? 'sharp' : 'flat';
-                return `${note.charAt(0)}<span class="${accidentalClass}">${accidental}</span>`;
-            }
-            return note;
-        }
-        
-        function renderNoteButtons(container) {
-            container.innerHTML = ''; 
-
-            const isUtilityButtonRow = container.id === 'note-buttons-container' || container.id === 'note-buttons-container-chords';
-
-            if (isUtilityButtonRow) {
-                const barBtn = document.createElement('button');
-                barBtn.className = 'note-btn bar-line-btn';
-                barBtn.innerHTML = '<b>|</b>';
-                container.appendChild(barBtn);
-                const sustainBtn = document.createElement('button');
-                sustainBtn.className = 'note-btn sustain-btn';
-                sustainBtn.innerHTML = '<b>.</b>';
-                container.appendChild(sustainBtn);
-                const pauseBtn = document.createElement('button');
-                pauseBtn.className = 'note-btn pause-btn';
-                pauseBtn.innerHTML = '<b>,</b>';
-                container.appendChild(pauseBtn);
-            }
-
-            const notes = accidentalPreference === 'sharp' ? sharpNotes : flatNotes;
-            notes.forEach(note => {
-                const btn = document.createElement('button');
-                btn.className = 'note-btn';
-                btn.innerHTML = formatNoteForDisplay(note);
-                btn.dataset.note = note;
-                container.appendChild(btn);
-            });
-
-            if (isUtilityButtonRow) {
-                const tags = ['CHORUS', 'VERSE', 'BRIDGE'];
-                tags.forEach(tagText => {
-                    const tagBtn = document.createElement('button');
-                    tagBtn.className = 'note-btn tag-btn';
-                    tagBtn.innerHTML = `<b>${tagText}</b>`;
-                    container.appendChild(tagBtn);
-                });
-            }
-        }
-
-        function renderAllNoteButtons() {
-            renderNoteButtons(noteButtonsContainer);
-            renderNoteButtons(noteButtonsContainerChords);
-        }
-        function renderChordButtons() {
-            chordButtonsContainer.innerHTML = '';
-            chordExtensions.forEach(ext => {
-                const btn = document.createElement('button');
-                btn.className = 'chord-btn';
-                btn.textContent = ext;
-                btn.dataset.ext = ext;
-                chordButtonsContainer.appendChild(btn);
-            });
-        }
-        
-        function insertMusicUnit(note, extension = '', octave = 0) {
-            const selection = window.getSelection();
-            if (!selection.rangeCount || !inputTextArea.contains(selection.anchorNode)) return;
-            const range = selection.getRangeAt(0);
-            range.deleteContents();
-            const unitSpan = document.createElement('span');
-            const baseNote = transposeNote(note, -semitones);
-            unitSpan.dataset.originalNote = baseNote;
-            unitSpan.dataset.originalExtension = extension;
-            unitSpan.dataset.originalOctave = octave; 
-            unitSpan.contentEditable = false;
-            const classList = ['music-unit'];
-            if (extension || insertionMode === 'chords') {
-                classList.push('red-chords');
-            } else {
-                classList.push('blue-notes');
-                if (octave === 1) {
-                    classList.push('high-octave');
-                } else if (octave === -1) {
-                    classList.push('low-octave');
-                }
-            }
-            unitSpan.className = classList.join(' ');
-            unitSpan.innerHTML = formatNoteForDisplay(note) + extension; 
-            range.insertNode(unitSpan);
-            range.setStartAfter(unitSpan);
-            range.collapse(true);
-            selection.removeAllRanges();
-            selection.addRange(range);
-            unitSpan.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        }
-
-        // --- MODIFIED: The robust fix for the bar line insertion issue ---
-        function insertBarLine() {
-            const selection = window.getSelection();
-            if (!selection.rangeCount || !inputTextArea.contains(selection.anchorNode)) return;
-            const range = selection.getRangeAt(0);
-            range.deleteContents();
-
-            // 1. Create the bar line span and make it non-editable
-            const barNode = document.createElement('span');
-            barNode.className = 'bar-line';
-            barNode.textContent = '|';
-            barNode.contentEditable = false;
-
-            // 2. Create an invisible, zero-width space to act as a "breaker"
-            const zeroWidthSpace = document.createTextNode('\u200B');
-
-            // 3. Insert the nodes: bar line first, then the invisible space
-            range.insertNode(zeroWidthSpace);
-            range.insertNode(barNode);
-
-            // 4. Place the cursor AFTER the invisible space, ensuring a clean typing start
-            range.setStartAfter(zeroWidthSpace);
-            range.collapse(true);
-
-            selection.removeAllRanges();
-            selection.addRange(range);
-        }
-
-        function insertTag(tagText) {
-            document.execCommand('insertLineBreak');
-            const selection = window.getSelection();
-            if (!selection.rangeCount || !inputTextArea.contains(selection.anchorNode)) return;
-            const range = selection.getRangeAt(0);
-
-            const tagNode = document.createElement('span');
-            tagNode.className = 'section-tag';
-            tagNode.textContent = tagText;
-            range.insertNode(tagNode);
-            
-            range.setStartAfter(tagNode);
-            selection.removeAllRanges();
-            selection.addRange(range);
-            document.execCommand('insertLineBreak');
-        }
-        
-        function findPrecedingMusicUnit() {
-            const selection = window.getSelection();
-            if (!selection.rangeCount || !selection.anchorNode) return null;
-            let node = selection.anchorNode;
-            let precedingNode = node.previousSibling;
-            if (node.nodeType === Node.TEXT_NODE && selection.anchorOffset > 0) {
-                 precedingNode = node.previousSibling;
-            } else if (node.nodeType === Node.ELEMENT_NODE && selection.anchorOffset > 0) {
-                 precedingNode = node.childNodes[selection.anchorOffset - 1];
-            }
-            while(precedingNode && precedingNode.nodeType === Node.TEXT_NODE) {
-                precedingNode = precedingNode.previousSibling;
-            }
-            return (precedingNode && precedingNode.nodeType === Node.ELEMENT_NODE && precedingNode.classList.contains('music-unit')) ? precedingNode : null;
-        }
-
-        // --- Event Listeners ---
-
-        function handleOctaveSelection(e) {
-            const radioBtn = e.target.closest('.radio-button[data-octave]');
-            if (radioBtn) {
-                currentOctave = parseInt(radioBtn.dataset.octave, 10);
-                notesPanel.querySelectorAll('.radio-button[data-octave]').forEach(btn => {
-                    btn.classList.toggle('selected', btn.dataset.octave == currentOctave);
-                });
-            }
-        }
-        notesPanel.addEventListener('click', handleOctaveSelection);
-
-        document.getElementById('transposeMinus').addEventListener('click', () => { if (semitones > -12) semitones--; updateTransposition(); });
-        document.getElementById('transposePlus').addEventListener('click', () => { if (semitones < 12) semitones++; updateTransposition(); });
-        
-        const universalButtonHandler = (e) => {
-            const btn = e.target.closest('.note-btn');
-            if (!btn) return;
-
-            if (btn.classList.contains('bar-line-btn')) {
-                insertBarLine();
-            } else if (btn.classList.contains('sustain-btn')) {
-                document.execCommand('insertText', false, '.');
-            } else if (btn.classList.contains('pause-btn')) {
-                document.execCommand('insertText', false, ',');
-            } else if (btn.classList.contains('tag-btn')) {
-                insertTag(btn.textContent);
-            } else {
-                insertionMode = mainNav.querySelector('.active').dataset.panel === 'chordsPanel' ? 'chords' : 'notes';
-                const octaveForInsertion = insertionMode === 'chords' ? 0 : currentOctave;
-                insertMusicUnit(btn.dataset.note, '', octaveForInsertion);
-            }
-        };
-        noteButtonsContainer.addEventListener('click', universalButtonHandler);
-        noteButtonsContainerChords.addEventListener('click', universalButtonHandler);
-
-        chordButtonsContainer.addEventListener('click', (e) => {
-            const btn = e.target.closest('.chord-btn');
-            if (!btn) return;
-            const ext = btn.dataset.ext;
-            let lastUnit = findPrecedingMusicUnit();
-            if (lastUnit) {
-                const note = lastUnit.dataset.originalNote;
-                const newExt = (lastUnit.dataset.originalExtension || '') + ext;
-                lastUnit.classList.remove('blue-notes', 'high-octave', 'low-octave');
-                lastUnit.classList.add('red-chords');
-                lastUnit.dataset.originalExtension = newExt;
-                const transposedNote = transposeNote(note, semitones);
-                lastUnit.innerHTML = formatNoteForDisplay(transposedNote) + newExt;
-                const selection = window.getSelection();
-                const range = document.createRange();
-                range.setStartAfter(lastUnit);
-                range.collapse(true);
-                selection.removeAllRanges();
-                selection.addRange(range);
-            }
-        });
-        
-        toolsPanel.addEventListener('click', e => {
-            const radioBtn = e.target.closest('.radio-button[data-value]');
-            if (radioBtn) {
-                const newValue = radioBtn.dataset.value;
-                if (accidentalPreference === newValue) return;
-                accidentalPreference = newValue;
-                toolsPanel.querySelectorAll('.radio-button[data-value]').forEach(btn => {
-                    btn.classList.remove('selected');
-                });
-                radioBtn.classList.add('selected');
-                renderAllNoteButtons();
-                updateTransposition();
-            }
-        });
-        
-        mainNav.addEventListener('click', e => {
-            const targetBtn = e.target.closest('.nav-btn');
-            if (!targetBtn) return;
-            const targetPanelId = targetBtn.dataset.panel;
-            mainNav.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
-            targetBtn.classList.add('active');
-            contextPanels.forEach(panel => panel.classList.toggle('active', panel.id === targetPanelId));
-        });
-
-        const preventFocusSteal = (e) => {
-            if (e.target.closest('button') || e.target.closest('.radio-button') || e.target.closest('.nav-btn')) {
-                e.preventDefault();
-            }
-        };
-        toolsPanel.addEventListener('mousedown', preventFocusSteal);
-        mainNav.addEventListener('mousedown', preventFocusSteal);
-        chordButtonsContainer.addEventListener('mousedown', preventFocusSteal);
-        notesPanel.addEventListener('mousedown', preventFocusSteal);
-        chordsPanel.addEventListener('mousedown', preventFocusSteal); 
-        
-        inputTextArea.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                document.execCommand('insertLineBreak');
-            }
-        });
-
-        saveBtn.addEventListener('click', () => {
-            const filename = prompt("Enter a name for your song:", "my-song.jms");
-            if (!filename) return;
-            const state = { contentHTML: inputTextArea.innerHTML, semitones: semitones };
-            const fileContent = JSON.stringify(state, null, 2);
-            const blob = new Blob([fileContent], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = filename.endsWith('.jms') ? filename : filename + '.jms';
-            a.click();
-            URL.revokeObjectURL(url);
-        });
-
-        openBtn.addEventListener('click', () => { fileInput.click(); });
-        
-        printBtn.addEventListener('click', () => {
-            window.print();
-        });
-
-        fileInput.addEventListener('change', (e) => {
-            const file = e.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = (event) => {
-                try {
-                    const state = JSON.parse(event.target.result);
-                    inputTextArea.innerHTML = state.contentHTML || '';
-                    semitones = state.semitones || 0;
-                    updateTransposition();
-                } catch (err) { alert("Error: Could not open the file."); }
-            };
-            reader.readAsText(file);
-            e.target.value = null;
-        });
-        
-        function handleKeyboardVisibility() {
-            if (!window.visualViewport) return;
-            if (window.visualViewport.height < initialWindowHeight * 0.9) {
-                body.classList.add('keyboard-visible');
-            } else {
-                body.classList.remove('keyboard-visible');
-                if (document.activeElement === inputTextArea) {
-                    inputTextArea.blur();
-                }
-            }
-        }
-        
-        window.onload = () => {
-            renderAllNoteButtons();
-            renderChordButtons();
-            document.querySelector('.nav-btn[data-panel="notesPanel"]').click();
-            if (window.visualViewport) {
-                initialWindowHeight = window.innerHeight;
-                window.visualViewport.addEventListener('resize', handleKeyboardVisibility);
-            }
-        };
-    </script>
-</body>
-</html>
+<dialog id="extensionDialog">
+  <div class="section-title">Choose chord extension</div>
+  <div class="subtle" id="extensionFor">C major</div>
+  <div id="extensionChoices" class="qualities" style="margin-top:13px"></div>
+  <div class="dialog-actions"><button class="ghost" id="closeExtensions">Cancel</button></div>
+</dialog>
+</div>
+<script>
+const SHARP=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const FLAT =['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+const EXTENSIONS=[['Major',''],['Minor','m'],['7','7'],['maj7','maj7'],['m7','m7'],['sus2','sus2'],['sus4','sus4'],['dim','dim'],['aug','aug'],['add9','add9'],['6','6'],['m6','m6'],['9','9'],['m9','m9']];
+let songs=[],currentId=null,rootIndex=0,quality='',slashMode=false,selectedBass=null,accidental='sharp',shift=0,activeView='songsView',pressTimer=null,longPressed=false;
+const $=id=>document.getElementById(id);
+const allKeys=SHARP;
+function noteNames(){return accidental==='sharp'?SHARP:FLAT}
+function showToast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>t.classList.remove('show'),1900)}
+function setView(view){activeView=view;['songsView','editorView','previewView'].forEach(v=>$(v).classList.toggle('hidden',v!==view));document.querySelectorAll('.navbtn').forEach(b=>b.classList.toggle('active',b.dataset.view===view));if(view==='previewView')renderPreview();}
+document.querySelectorAll('.navbtn').forEach(b=>b.onclick=()=>setView(b.dataset.view));
+function fillSelect(el,values){el.innerHTML=values.map(n=>`<option value="${n}">${n}</option>`).join('')}
+fillSelect($('songKey'),SHARP);fillSelect($('targetKey'),SHARP);
+function currentChord(){const names=noteNames();let n=names[rootIndex];if(slashMode&&selectedBass!==null)return n+(slashQuality||'')+'/'+names[selectedBass];return n+quality}
+let slashQuality='';
+function updateDock(){
+ $('chordPreview').textContent=currentChord();
+ $('dockSubtitle').textContent=slashMode?'Choose the bass note (extensions are disabled)':'Tap = major · Long-press = extensions';
+ $('modeHint').textContent=slashMode?'Select bass note':'Long-press for extensions';
+ $('noteGrid').innerHTML=noteNames().map((n,i)=>`<button class="note-btn ${slashMode&&selectedBass===i?'bass-active':!slashMode&&rootIndex===i?'active':''}" data-index="${i}">${n}</button>`).join('');
+ $('noteGrid').querySelectorAll('button').forEach(btn=>{
+   const idx=Number(btn.dataset.index);
+   btn.addEventListener('click',()=>{if(longPressed){longPressed=false;return;}if(slashMode){selectedBass=idx;updateDock();insertChord();slashMode=false;selectedBass=null;updateDock();}else{rootIndex=idx;quality='';updateDock();insertChord();}});
+   const start=()=>{if(slashMode)return;longPressed=false;pressTimer=setTimeout(()=>{longPressed=true;rootIndex=idx;openExtensions();},520)};
+   const cancel=()=>{clearTimeout(pressTimer)};
+   btn.addEventListener('pointerdown',start);btn.addEventListener('pointerup',cancel);btn.addEventListener('pointerleave',cancel);btn.addEventListener('contextmenu',e=>{e.preventDefault();rootIndex=idx;openExtensions();});
+ });
+}
+function openExtensions(){
+ $('extensionFor').textContent=noteNames()[rootIndex]+' – choose extension';
+ $('extensionChoices').innerHTML=EXTENSIONS.map(([label,suffix])=>`<button class="ghost" data-suffix="${suffix}" style="margin:3px">${label}</button>`).join('');
+ $('extensionChoices').querySelectorAll('button').forEach(b=>b.onclick=()=>{quality=b.dataset.suffix;updateDock();$('extensionDialog').close();insertChord();});
+ $('extensionDialog').showModal();
+}
+$('closeExtensions').onclick=()=>$('extensionDialog').close();
+function insertChord(){
+ const el=$('lyrics');el.focus();const start=el.selectionStart??el.value.length,end=el.selectionEnd??start;
+ const token='['+currentChord()+']';el.setRangeText(token,start,end,'end');showToast('Inserted '+currentChord());
+}
+$('slashBtn').onclick=()=>{slashMode=true;selectedBass=null;quality='';slashQuality='';$('cancelSlash').style.display='inline-block';$('slashBtn').textContent='Choose bass note…';updateDock();showToast('Now tap a bass note');};
+$('cancelSlash').onclick=()=>{slashMode=false;selectedBass=null;$('cancelSlash').style.display='none';$('slashBtn').textContent='／ Slash chord';updateDock();};
+function applyAccidental(pref){
+ accidental=pref;$('sharpBtn').className=pref==='sharp'?'soft':'ghost';$('flatBtn').className=pref==='flat'?'soft':'ghost';updateDock();renderPreview();
+}
+$('sharpBtn').onclick=()=>applyAccidental('sharp');$('flatBtn').onclick=()=>applyAccidental('flat');
+function newSong(){currentId=null;$('songTitle').value='';$('songKey').value='C';$('lyrics').value='';shift=0;quality='';slashMode=false;selectedBass=null;$('slashBtn').textContent='／ Slash chord';$('cancelSlash').style.display='none';setView('editorView');updateDock();}
+$('newBtn').onclick=newSong;$('createBtn').onclick=newSong;
+function saveSong(){
+ const title=$('songTitle').value.trim();if(!title){showToast('Enter a song title first');$('songTitle').focus();return}
+ const song={id:currentId||String(Date.now()),title,key:$('songKey').value,lyrics:$('lyrics').value,accidental};
+ const i=songs.findIndex(s=>s.id===song.id);if(i>=0)songs[i]=song;else songs.unshift(song);
+ currentId=song.id;try{localStorage.setItem('worship_songbook_v2',JSON.stringify(songs));}catch(e){showToast('Browser storage is full or unavailable');return}
+ renderSongs();showToast('Song saved on this device');
+}
+$('saveBtn').onclick=saveSong;
+function loadSongs(){try{songs=JSON.parse(localStorage.getItem('worship_songbook_v2')||'[]')}catch(e){songs=[]}renderSongs();}
+function renderSongs(){
+ const q=$('searchSongs').value.toLowerCase();$('songList').innerHTML='';
+ const filtered=songs.filter(s=>s.title.toLowerCase().includes(q));$('emptyState').classList.toggle('hidden',filtered.length>0);
+ filtered.forEach(s=>{
+  const row=document.createElement('div');row.className='songitem';const badge=document.createElement('div');badge.className='songkey';badge.textContent=s.key;
+  const meta=document.createElement('div');meta.className='songmeta';const title=document.createElement('strong');title.textContent=s.title;const sub=document.createElement('small');sub.textContent=`${(s.lyrics.match(/\n/g)||[]).length+1} lines`;meta.append(title,sub);
+  const open=document.createElement('button');open.textContent='Open';open.onclick=()=>editSong(s.id);
+  const del=document.createElement('button');del.textContent='⋯';del.title='Delete song';del.onclick=()=>{if(confirm('Delete "'+s.title+'"?')){songs=songs.filter(x=>x.id!==s.id);persist();renderSongs();}};
+  row.append(badge,meta,open,del);$('songList').append(row);
+ });
+}
+function persist(){try{localStorage.setItem('worship_songbook_v2',JSON.stringify(songs));}catch(e){showToast('Could not save songs')}}
+function editSong(id){const s=songs.find(x=>x.id===id);if(!s)return;currentId=id;$('songTitle').value=s.title;$('songKey').value=s.key;$('lyrics').value=s.lyrics;applyAccidental(s.accidental||'sharp');shift=0;setView('editorView');}
+$('previewBtn').onclick=()=>{if(!$('songTitle').value.trim()){showToast('Enter a song title first');return}renderPreview();setView('previewView');};
+$('editBtn').onclick=()=>setView('editorView');
+function transposeNote(note,amount){
+ const normalized={'Db':'C#','Eb':'D#','Gb':'F#','Ab':'G#','Bb':'A#'}[note]||note;
+ const idx=SHARP.indexOf(normalized);if(idx<0)return note;const n=(idx+amount%12+12)%12;return noteNames()[n];
+}
+function transposeChord(chord,amount){
+ const m=chord.match(/^([A-G](?:#|b)?)(.*?)(?:\/([A-G](?:#|b)?))?$/);if(!m)return chord;
+ return transposeNote(m[1],amount)+m[2]+(m[3]?'/'+transposeNote(m[3],amount):'');
+}
+function transposeText(text,amount){return text.replace(/\[([^\]]+)\]/g,(_,c)=>'['+transposeChord(c,amount)+']')}
+function targetKey(){const base=SHARP.indexOf($('songKey').value);return noteNames()[(base+shift+12)%12]}
+function renderPreview(){
+ $('previewTitle').textContent=$('songTitle').value.trim()||'Untitled song';
+ $('targetKey').innerHTML=noteNames().map(n=>`<option value="${n}">${n}</option>`).join('');$('targetKey').value=targetKey();
+ $('keyInfo').textContent='Original key: '+$('songKey').value+' · Display key: '+targetKey();
+ $('semitoneLabel').textContent=(shift>6?shift-12:shift)+' semitones';
+ const text=transposeText($('lyrics').value,shift),container=$('renderedSong');container.innerHTML='';
+ text.split('\n').forEach(line=>{
+  const row=document.createElement('div');row.className='songline';
+  if(!line){row.innerHTML='&nbsp;';container.append(row);return}
+  const re=/\[([^\]]+)\]/g,matches=[...line.matchAll(re)];let pos=0,last='';
+  if(!matches.length){row.append(makeSegment('',line));container.append(row);return}
+  matches.forEach((m,i)=>{const before=line.slice(pos,m.index);if(before)row.append(makeSegment('',before));last=m[1];pos=m.index+m[0].length;const next=matches[i+1]?matches[i+1].index:line.length;row.append(makeSegment(last,line.slice(pos,next)));pos=next;});
+  if(pos<line.length)row.append(makeSegment(last,line.slice(pos)));container.append(row);
+ });
+}
+function makeSegment(chord,lyric){const s=document.createElement('span');s.className='seg';const c=document.createElement('span');c.className='chord';c.textContent=chord;const l=document.createElement('span');l.className='lyric';l.textContent=lyric||' ';s.append(c,l);return s}
+$('upBtn').onclick=()=>{shift=(shift+1)%12;ren
